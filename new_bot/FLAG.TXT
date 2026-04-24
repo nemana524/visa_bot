@@ -1,0 +1,42 @@
+# =============================================================================
+# FLAG — modo de sessão antes do agendamento (pre-submit) / resumo da sessão
+# =============================================================================
+#
+# Valor: SESSION=0 ou SESSION=1 (única linha activa: SESSION=*)
+#
+# --- SESSION=1  (GRAVAR E PARAR) --------------------------------------------
+# Objetivo: testar a retenção de sessão e dados até ao passo *schedule_slots_ready*
+# (reCAPTCHA de agendamento resolvido, calendário/slots em condições, *sem* escolher
+# data final nem submeter o pedido) e SAIR de imediato.
+# Use quando:
+#   - quiser provar que o Playwright consegue voltar a este ponto (mesmo user + proxy);
+#   - quiser evitar submeter agendamento por engano.
+# O checkpoint fica em: session_checkpoints/ e JSON + .state.json
+#
+# --- SESSION=0  (RETOMAR OU PERCURSO COMPLETO) -------------------------------
+#   - Se existir checkpoint *válido* no disco para o *mesmo* proxy: tenta reabrir
+#     a sessão nesse ponto (não muda de proxy a meio, por segurança).
+#   - Se o resume falhar (sessão morta, cookies rejeitados, etc.): o bot apaga
+#     o checkpoint, escreve session_resume_last_failure.json com pormenores, e
+#     faz login completo.
+#
+# Ficheiro de diagnóstico: session_resume_last_failure.json (raiz de new_bot)
+#   - Contém: URL final, título, Vistos_sid, tentativas por etapa, sugestões.
+#
+# Pré-requisitos operacionais:
+#   1) CSV: utilizador com status "false" ou "pending" (não "failed_retry_later" se
+#      não quiser que seja ignorado)
+#   2) config: session_resume_enabled = true; alinhe proxy_file_path + creds com o
+#      user/proxy com que guardou o checkpoint
+#   3) Não use apenas UTF-8 com BOM no CSV (sobrescreve o cabeçalho "username")
+#   4) bad_proxies / incomplete: não deixe o único proxy listado aí, senão o bot
+#      não arranca
+#
+# Passo imediato (re-gravar checkpoint após sessão no servidor expirar):
+#   1) Apagar ficheiros antigos umaro1992_*.json / .state.json em session_checkpoints/
+#      (já feito para esta correr) para não perder tempo em resume morto
+#   2) CSV com status "false" sem BOM; proxy único NÃO em bad/incomplete
+#   3) SESSION=1 abaixo, correr o bot UMA vez até parar após schedule_slots_ready
+#   4) Depois: SESSION=0 para testar resume same-proxy
+# =============================================================================
+SESSION=1

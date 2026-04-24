@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "username": "kelvin2019",
+  "proxy_raw": "143.244.56.82:80:Mylist1234residential-US-10074:Saulo12345",
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+  "stage": "logged_in",
+  "url": "https://pedidodevistos.mne.gov.pt/VistosOnline/",
+  "title": "",
+  "saved_at_epoch": 1777036112.113319,
+  "saved_at_iso": "2026-04-24T13:08:32.113321+00:00",
+  "storage_state_path": "C:\\Users\\Tiger\\Desktop\\Visa_bot\\new_bot\\session_checkpoints\\kelvin2019_21bfc9bbc703.state.json",
+  "cookies": [
+    {
+      "name": "Vistos_sid",
+      "value": "1A97DE7A86A1F7AAD5414343CB8BFDA8",
+      "domain": "pedidodevistos.mne.gov.pt",
+      "path": "/VistosOnline",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "cookiesession1",
+      "value": "678B2870C18E836521715036AF98221B",
+      "domain": "pedidodevistos.mne.gov.pt",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_USER_CONSENT",
+      "value": "1777035537.72-88-222.7526c00e18367b92.8444b18c072aea01891c2641d388396decb43e0e4da289a1466cbea8fd735ba9",
+      "domain": "pedidodevistos.mne.gov.pt",
+      "path": "/",
+      "expires": 1777039031.00686,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    }
+  ],
+  "extra": {
+    "resumed_from_stage": "logged_in",
+    "resume_target_stage": "logged_in"
+  }
+}

@@ -1,0 +1,267 @@
+# =================================================================================
+# new_bot — otimizações de velocidade e taxa de sucesso (visa_bot.py)
+# Copie verified_proxies.txt, creds_2.csv, second_form_mapping_2.json para esta pasta
+# ou ajuste os caminhos abaixo.
+# =================================================================================
+
+# =================================================================================
+# CAPTCHA — SISTEMA DUAL-SERVICE COM PRIORIDADES
+# =================================================================================
+captcha_solver_api = "anti-captcha"
+captcha_dual_service = true
+captcha_primary   = "anti-captcha"
+captcha_secondary = "2captcha"
+captcha_timeout_primary   = 90
+captcha_timeout_secondary = 90
+captcha_timeout_fallback  = 90
+# true = no login, se Anti/2Captcha nao resolverem dentro do orcamento
+# seguro, NAO cai para CapMonster/CapSolver. Abortamos antes do POST /login
+# para preservar as tentativas restantes do contador ReCaptcha do MNE.
+# false (recom. batch): deixa cair para backups no login, para nao desistir a 1.ª
+captcha_skip_backup_providers_on_login = false  # batch: allow CapMonster etc. on login
+
+# Polling do resultado CAPTCHA (antes: 3s fixo; mais baixo = resposta mais rápida quando pronto)
+captcha_poll_interval_sec = 1.5
+captcha_max_poll_iterations = 60
+
+# Idade MÁXIMA do token reCAPTCHA antes de submetermos o POST /login.
+# A Google só aceita tokens até 120s; subtraímos margem para o POST + verify
+# do lado do MNE. Se o solver demorar mais que isto, abortamos a submissão
+# (não gastamos POST /login com um token DOA que devolveria
+# "Foi encontrado um erro ao executar a operação." e penalizaria o proxy
+# como se fosse um servidor a rejeitar).
+captcha_max_token_age_seconds = 110
+# Só no login: segundos extra no prazo ABSOLUTO do solve (não na idade do token).
+# Com prewarm, o relógio começa na navegação; sem isto, após 90s primários
+# sobra ~0–15s para CapMonster (navegação 30–60s "come" o orçamento global).
+captcha_login_prewarm_slack_sec = 120
+
+# true = começa a resolver o CAPTCHA enquanto a Authentication.jsp ainda está
+# a navegar/carregar. Reduz o tempo morto entre o preenchimento dos campos e
+# o aparecimento do check do reCAPTCHA.
+captcha_prewarm_on_login_navigation = true
+
+anti_captcha_api_key = [
+  "4b3f3ddf9569d07d3e66c47faa76f84b",
+  "f7772963b2e9974ee7e91c1da18e274f",
+  "fc636707e6c69d93116eb45ae1a98dfd",
+  "51cfd3edeca41fc08e0ac3e4de89c884",
+  "417a60094923c1a0a463df174e2bcadb",
+  "b1b0b96c51acd4ba4333d3eddb64ab9a",
+  "1de98a29086aa627c2a3e9085bab57a2"
+]
+twocaptcha_api_key = [
+  "f29a22fb1f956499db93706323d1d266",
+  "8945d1e803c52e98a888c7e8dd0376e8"
+]
+capmonster_api_key = [
+  "ce7d4529a80c407501dfbfbb5d5a8bbd",
+  "09fb5674452d54cbdfb45b6dc56b8e19"
+]
+capsolver_api_key = "CAP-D09F9ADF91258845DBD724E3D8C3069F0E4AFD8666D9260F44D34891884DA409"
+SITE_KEY = '6LdOB9crAAAAADT4RFruc5sPmzLKIgvJVfL830d4'
+
+# =================================================================================
+# PROXY
+# =================================================================================
+# false = usar tráfego directo pela ligação local desta máquina.
+use_proxy = true
+# Necessário quando use_proxy=false para permitir saída pelo IP local.
+allow_direct_traffic = false
+use_proxy_api = false
+use_dynamic_proxy = false
+proxy_geo_code = "pt"
+proxy_super_param = true
+proxy_transparency = false
+# Pool principal: alinhado com creds (export sqlite_session_proxies.txt a partir de successful_sessions.sqlite3).
+proxy_file_path = "sqlite_session_proxies.txt"
+# Falhas de login → proxy acrescentado aqui (e removido do webshare)
+bad_proxy_file_path = "BadProxies.TXT"
+# Captura (schedule_slots_ready + boundary) com SESSION/FORM gravados → clean
+webshare_residential_pool_path = "sqlite_session_proxies.txt"
+clean_proxies_file_path = "CleanProxies.TXT"
+# true = gerir ficheiros bad/clean + Webshare; false = desliga (só _record_bad legacy)
+proxy_pool_mutation_enabled = true
+# Preflight MNE (curl) — residenciais / rotas lentas: subir 12→25s se ainda a falhar
+proxy_connectivity_timeout_sec = 25
+# Re-tentar o mesmo IP antes de rotacionar o pool (timeouts transitórios)
+proxy_preflight_same_proxy_retries = 2
+proxy_preflight_same_proxy_retry_sleep_sec = 2.0
+# true = GET ao MNE (curl/httpx) ANTES de abrir o browser; se o proxy dá 502/CONNECT/TLS, o browser
+#        NUNCA abre até create_session() ter sucesso ou esgotar rotações.
+# false = abre logo o fluxo httpx+Chromium (Playwright) com a linha do ficheiro — use quando o
+#         preflight falha (ex.: 502 no túnel) mas ainda quer ver o site no browser.
+proxy_preflight_enabled = false
+creds_file_path = "creds_one_user_run.csv"
+
+# =================================================================================
+# BOOKING — precisão: alinhar intended_date_of_arrival com slots reais (regra do site)
+# =================================================================================
+consular_post_id = "5084"
+nationality_of_country = "CPV"
+country_of_residence = "IRL"
+intended_date_of_arrival = "2026/08/21"
+duration_of_stay = "7"
+days_before_arrival = "1"
+target_booking_date = ""
+
+# =================================================================================
+# SNIPER / SESSÃO (documentação — refresh periódico pode ser adicionado ao fluxo Playwright)
+# =================================================================================
+prewarm_mode = true
+sniper_poll_interval = 7
+sniper_keepalive = 90
+
+# =================================================================================
+# PERFORMANCE + FILA (novo_bot)
+# =================================================================================
+# Menos paralelismo = menos pedidos simultâneos ao mesmo destino (menos risco de 403/WAF).
+# = número de users em creds quando a fila reparte 1 user/proxy por processo (ver sqlite batch).
+max_concurrent_users_per_process = 1
+max_workers = 7
+
+# Antes: BLPOP/check_interval fixo 10s — reduz latência quando a fila está vazia
+queue_check_interval = 3
+
+# Redis (localhost:6379) — com false, não se tenta ligar (evita aviso/conn refused em dev)
+redis_enabled = false
+
+# Várias entradas permitem novo proxy se login falhar (utilizador mantido)
+max_user_attempts = 1  # batch: 1 bloco main por sub-processo (evita 5x repush)
+
+# Retentativas de login (Playwright / rotação de proxy na mesma sessão)
+# Rotação de proxy dentro do login antes de desistir (cada None → bad + outro IP)
+login_playwright_retry_max = 20  # batch: até 20 trocas de proxy no login
+# Quantas chaves Anti-Captcha diferentes tentar (log "[Login] Attempt a/b" — nao e o contador de proxies; proxies = login_playwright_retry_max)
+max_captcha_key_rotations = 1
+# Tentativas de create_session antes de desistir
+create_session_max_tries = 2
+# Segundos entre retentativas após rotação de proxy no fluxo Login (none_result)
+login_proxy_retry_sleep_sec = 45
+# Ban em memória/Redis após falha no loop Login (aborted, pós-POST rede, etc.)
+# — antes 15s fazia o mesmo proxy voltar a ser elegível no meio dos re-CAPTCHAs.
+plm_ban_login_fail_ttl_s = 600
+
+# O POST /login saiu do browser mas a resposta nao chegou (rede/timeout) —
+# com true, o Login() roda de novo noutro proxy (novo CAPTCHA) ate esgotar
+# login_playwright_retry_max, em vez de desistir apos 1.
+login_submitted_post_retry_proxies = true  # batch: new proxy if POST response lost
+login_submitted_post_retry_sleep_sec = 75
+
+# Pausa global (minutos) após falhas graves — todos os workers esperam (Redis + relógio local por processo)
+# Reduzido (antes: 180/240/90/25) para permitir recuperação em minutos em vez de horas.
+global_throttle_minutes_on_403 = 15
+global_throttle_minutes_on_recaptcha_quota = 20
+global_throttle_minutes_on_blocked_site = 10
+# 503 / "Serviço em manutenção" (transitório) — pausa curta, CSV failed_retry_later (não blocked_site)
+global_throttle_minutes_on_mne_unavailable = 5
+# Re-tentativas ao abrir Authentication.jsp enquanto o MNE mostra manutenção
+mne_unavailable_login_max_attempts = 12
+mne_unavailable_backoff_start_sec = 12
+mne_unavailable_backoff_max_sec = 90
+# net::ERR_CONNECTION_CLOSED / túnel: após N falhas consecutivas no mesmo browser/proxy, sair
+# do loop interno e deixar o Login() trocar de proxy (evita 12× a mesma rota morta)
+login_nav_consecutive_transport_bail = 2
+# net::ERR_CONNECTION_CLOSED / túnel: espera curta entre re-tentativas (1s, 2s, … até este teto)
+login_nav_transport_backoff_max_sec = 4
+# Navegação em dois passos: commit (TLS) + domcontentloaded; timeouts em ms
+login_navigation_commit_timeout_ms = 90000
+login_navigation_dcl_after_commit_ms = 50000
+# Após login: quantas ondas de reload se a homepage ainda for página de manutenção
+mne_postlogin_homepage_max_recoveries = 8
+# Após GET /VistosOnline/ com sessão: o menu (Início, …) injecta o link do Questionário
+# via JS. Sem esta pausa, a sonda a href*QUESTION* vê href_count=0 e parece "sessão perdida".
+postlogin_homepage_settle_before_questionario_ms = 3000
+# Login: tempo máx. para input[name=username] surgir no DOM (poll; evita bloqueio de navegação)
+login_username_total_wait_ms = 60000
+# Questionário: poll no DOM para #questForm / #cb_question_1 (evita "navigation to finish" em /Questionario)
+questionario_questform_wait_ms = 45000
+
+# Aviso de termos / RGPD antes do login: clicar aceitar / continuar (homepage = strict)
+mne_prelogin_terms_gate_enabled = true
+mne_prelogin_terms_gate_max_rounds = 4
+mne_prelogin_terms_gate_settle_ms = 450
+mne_prelogin_terms_min_score_strict = 90
+mne_prelogin_terms_min_score_loose = 75
+
+# Após falha classificada como captcha (solver) antes de novas tentativas
+global_throttle_minutes_after_soft_captcha = 10
+
+# Espera quando saldo CAPTCHA baixo (antes: 300s)
+captcha_balance_wait_sec = 120
+
+# Atalhos de UI no Schedule (mantém legibilidade; reduz esperas fixas)
+fast_ui_delays = true
+ui_wait_scale = 0.62
+
+# Humanização mais rápida (opcional; pode aumentar deteção — testar)
+fast_human_delays = true
+human_delay_scale = 0.55
+
+# =================================================================================
+# CONFIGURAÇÕES ADICIONAIS
+# =================================================================================
+# Alinhar com o fluxo manual (ex.: selector "English" no portal). PT também é válido se preferir.
+# O JS do login envia sempre language=PT no POST /login; alinhar a página (?language=) evita inconsistência de sessão.
+language = "PT"
+headless_mode = false
+# (Ignorado) O bot reutiliza sempre o mesmo browser por user+proxy em headed — uma janela.
+# Anexar a Chrome/Chromium ja aberto: ex. http://127.0.0.1:9222
+# Ligue com: google-chrome --remote-debugging-port=9222  (ou variavel CDP_ENDPOINT)
+# Com CDP, headless_mode e ignorado; o pool de contextos e desactivado.
+cdp_endpoint = ""
+# Mestre: false = não lê/grava FLAG.TXT, checkpoints em disco, SQLite de sessão,
+# nem session_resume_last_failure.json (o browser continua a usar cookies em memória no run).
+session_persistence_enabled = false
+session_resume_enabled = false
+# Idade máxima (minutos) do ficheiro de checkpoint no disco para ainda ser carregado.
+# Nota: o servidor MNE pode invalidar a sessão antes disto — ver session_resume_stale_warn_ratio.
+session_resume_max_age_minutes = 180
+session_resume_recovery_wait_sec = 300
+session_resume_recovery_poll_sec = 15
+# Janela (s) a aguardar DOM do Schedule após goto ao validar resume (padrão 15 no código).
+session_resume_schedule_probe_sec = 15
+# Entre 0 e 0.95: se idade do checkpoint > ratio * max_age, regista aviso de "pode estar stale no servidor".
+session_resume_stale_warn_ratio = 0.6
+# Se true, após falha total de resume escreve session_resume_last_failure.json no directório do bot.
+session_resume_write_failure_report = true
+# Opcional: caminho absoluto ou nome de ficheiro no directório de trabalho.
+# session_resume_failure_report_name = "session_resume_last_failure.json"
+session_checkpoint_dir = "session_checkpoints"
+# -- Registo SQLite: dois ficheiros distintos ---------------------------------
+# 1) successful_session_registry (SESSION=1 em FLAG.TXT): user + proxy + stage de captura
+#    Ficheiro por defeito: successful_sessions.sqlite3
+# successful_session_registry_enabled = true
+# successful_session_registry_path = "successful_sessions.sqlite3"
+# 2) Conclusão total com PDF quando a corrida é com SESSION=0 (não-captura)
+#    Ficheiro por defeito: session0_completions.sqlite3
+session0_completion_registry_enabled = false
+session0_completion_registry_path = "session0_completions.sqlite3"
+# true = todas as mensagens console da pagina em INFO (verbose)
+log_browser_console = true
+# true = mata Chrome/Playwright temporario deixado por runs interrompidas
+# antes de iniciar um novo ciclo, para nao herdar browsers presos em proxy antigo.
+cleanup_orphaned_playwright_browsers_on_start = true
+incomplete_proxy_file_path = "incomplete_proxies.txt"
+second_form_json_file = "second_form_mapping_2.json"
+log_level = "INFO"
+logger_console_level = "INFO"
+logger_file_level = "INFO"
+log_to_file = true
+
+# Captura em falhas Playwright: texto visível + HTML + screenshot (ver browser_error_reports/)
+browser_error_max_text_chars = 12000
+browser_error_max_html_chars = 16000
+# true = força headers AJAX no POST /login para alinhar com o fluxo jQuery/XHR
+# esperado pelo portal MNE.
+login_post_header_override = true
+
+[telegram]
+bot_token = "8650079864:AAHMTeqOx6BPVmFmYNVQciZZzSAEqOvEP3Q"
+chat_id = "7190800330"
+
+[account_creator]
+default_password = "SuaSenhaForte123!"
+proxy_file = "verified_proxies.txt"
+output_file = "novas_contas.csv"
+email_timeout = 180
